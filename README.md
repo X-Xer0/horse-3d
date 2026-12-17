@@ -1,133 +1,80 @@
-# Horse 3D — production site
+<p align="center">
+  <img src="assets/logo.svg" width="96" alt="Horse 3D logo">
+</p>
 
-One free static website that renders **one selected builder's 3D horse model
-full-screen**. Two original builds ship today:
+<h1 align="center">Horse 3D</h1>
 
-| Picker name | Folder | Builder |
-|---|---|---|
-| **Aurelia** (default) | `muse-ember-1.1/` | Muse Ember 1.1 — procedural meadow horse, 5 gaits/coats, 4 environments |
-| **EQUUS** | `deepseek-v4.1-flash-1214/` | DeepSeek V4.1 Flash — SDF-sculpted, skinned studio horse |
+<p align="center">Two interactive 3D horse models, one free website.<br>
+Pick a model from the top bar and explore it full-screen.</p>
 
-The picker (`index.html` + `assets/shell.*`) sits in a slim top bar; the
-selected model fills the rest of the viewport. **Only the selected model's
-files are downloaded** — switching models never fetches the other build.
-Selection is durable three ways, in priority order: shared `?model=<id>` URL
-→ this visitor's last choice (`localStorage`) → operator-featured model
-(Cloudflare Durable Object, see below) → `models.json` default. Back/Forward
-step through model choices.
+<p align="center"><a href="https://x-xer0.github.io/horse-3d/"><strong>Open the live site</strong></a></p>
 
-## Run / deploy
+---
+
+[Quick start](#quick-start) · [Models](#models) · [Add a new model](#add-a-new-model) · [Deployment](#deployment) · [Project layout](#project-layout) · [License](#license)
+
+---
+
+Horse 3D is a small website for viewing interactive 3D horses in the browser — no downloads or account needed. Use the picker at the top to choose which builder's model to show; each model then fills the whole page with its own controls for gait, coat, and camera.
+
+## Quick start
+
+You need [Node.js](https://nodejs.org/) 18 or newer, and Python 3 for the local server.
 
 ```bash
-npm run build            # deterministic dist/ (no installs, no network)
-npm run verify           # CSP/importmap/asset/manifest checks
-npm run serve            # build + python3 -m http.server 8000 --directory dist
+git clone https://github.com/X-Xer0/horse-3d.git
+cd horse-3d
+npm run serve
 ```
 
-- **Live (free): GitHub Pages** via `.github/workflows/deploy.yml` — every
-  push to `main` rebuilds `dist/` and publishes it. $0 hosting, HTTPS, CDN.
-- **Cloudflare Worker (free tier, ready to deploy):** `npm run deploy:cf`.
-  Adds the response headers GitHub Pages cannot set (header CSP with
-  `frame-ancestors`, HSTS, cache policy) and the Durable Object described
-  below. Until you run it with your Cloudflare login, Pages serves the site
-  with the same policies delivered as `<meta>` CSP (except frame-ancestors,
-  which only headers can enforce).
+Then open <http://localhost:8000>. (The site needs a local server — opening `index.html` directly from your file browser won't work.)
 
-## Adding a new model (the only routine change)
+## Models
 
-1. Drop the model's folder at the repo root (e.g. `some-model-2.0/`). Its
-   internal relative paths (`./vendor/...`, `./assets/...`) must work as-is —
-   the shipped builds already do.
-2. Add one entry to `models.json`: `id`, `name`, `builder`, `description`,
-   `path` (folder name), `entry` (usually `index.html`), and `exclude` for
-   dev-only files (the universal exclusions are `node_modules/**`, `.DS_Store`).
-3. `npm run build && npm run verify`. The picker, CSP hashes, shared-vendor
-   dedupe, `_headers`, noscript links and worker policies all regenerate
-   from the registry. No other code changes.
+| Model | Built by | Notes |
+|---|---|---|
+| [Aurelia](muse-ember-1.1/) | Muse Ember 1.1 | Meadow scene, 5 gaits, 5 coats, 4 places to explore. **Default model.** |
+| [EQUUS](deepseek-v4.1-flash-1214/) | DeepSeek V4.1 Flash | Studio scene, sculpted horse, walk/trot/gallop. |
 
-Keep the model's own folder self-contained: that is the whole contract.
+Each model's folder has its own README with details and controls.
 
-## How production differs from the source folders
+To open a specific model straight away, use its link in the picker, or add `?model=aurelia` / `?model=equus` to the site address.
 
-Source folders are **never modified** by the build (verify with
-`dist/manifest.json` hashes; originals are byte-identical). `tools/build.mjs`
-assembles `dist/` and only there:
+## Add a new model
 
-- **Excludes dev-only files** — `preview.html` (its `?src=` fetches an
-  arbitrary URL; dev tool only), `tools/`, `node_modules/` (local Playwright
-  symlinks), READMEs, `package.json`.
-- **Dedupes shared vendor code** — files under a model's `vendor/` that are
-  byte-identical across models (today: `three.module.js` r160) are published
-  once at `/vendor/` and import maps are rewritten; a switch then costs no
-  second 1.3 MB download. Layouts/hashes are machine-checked by
-  `tools/verify.mjs`.
-- **Self-hosts Aurelia's fonts** — Fraunces/Instrument Sans (latin subset,
-  OFL, in `muse-ember-1.1/vendor/fonts/`) replace the Google Fonts links, so
-  production makes **zero third-party requests** and works offline.
-- **Injects a hash-based CSP `<meta>`** into each model page (SHA-256 of its
-  exact inline script blocks; `object-src`/`worker-src 'none'`, `connect-src
-  'self'`, …). The same policies are generated into `worker/csp.js` for the
-  Worker header layer.
-- Adds `manifest.json` (SHA-256 per published file, timestamp-free so builds
-  are reproducible), `robots.txt`, `.well-known/security.txt`, `_headers`.
+1. Put the model's folder in this repo root (for example `new-model-1.0/`). It should run on its own when served over HTTP — the two models above already do.
+2. Add it to [`models.json`](models.json):
 
-Model code, geometry, gaits, coats and rendering settings are untouched —
-build only packages them. EQUUS's `horse.bin` (68 194 verts, EQH1 v2) is
-copied verbatim and integrity-checked.
+   ```json
+   {
+     "id": "new-model",
+     "name": "New Model",
+     "builder": "Builder name",
+     "description": "One line shown in the top bar.",
+     "path": "new-model-1.0",
+     "entry": "index.html"
+   }
+   ```
 
-## Cost (why this is ~free, and far cheaper than hosting both models)
+3. Run `npm run build` to check it works. That's all — the picker picks it up automatically.
 
-- Hosting: $0 (GitHub Pages / Cloudflare free tier). No server processes, no
-  database, no per-request compute on Pages; on Cloudflare the Worker is a
-  stateless edge function and static assets are cache-served.
-- Bandwidth: first visit loads shell (~11 KiB) + **one** model
-  (Aurelia ≈ 0.22 MiB published, EQUUS ≈ 3.0 MiB) instead of both
-  (4.5 MiB) — the unselected build is never fetched. Shared `three.module.js`
-  downloads once across switches. Repeat visits are served from CDN/browser
-  cache (`stale-while-revalidate` on the Worker; Pages CDN caching otherwise).
-- The Durable Object is touched only when the operator changes the featured
-  model, plus at most one cached read per isolate per 30 s (Worker-injected
-  `<meta>`, no client request). There is no per-visitor server state.
+## Deployment
 
-## Durable functions (Cloudflare Worker + Durable Object)
+The live site runs on GitHub Pages and is free to host. Pushing to `main` rebuilds and republishes it automatically (see [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)).
 
-`worker/src/index.js` is the durable edge layer; `worker/csp.js` is generated
-by the build (commit it; the verifier fails if it goes stale).
+An optional Cloudflare setup is included (`wrangler.toml`, `worker/`); see [`SECURITY.md`](SECURITY.md) for hosting and security notes.
 
-- `ModelConfig` Durable Object stores one key (`defaultModel`) in durable
-  storage. `GET /api/config` is public/read-only. `PUT /api/config` (set the
-  featured model) is **disabled unless `ADMIN_TOKEN` is set as a Worker
-  secret**, requires it as a Bearer token (constant-time compare), and
-  validates the id against `models.json`:
-  `curl -X PUT …/api/config -H "Authorization: Bearer $ADMIN_TOKEN" -d '{"defaultModel":"equus"}'`
-- The Worker injects the featured id into the shell as
-  `<meta name="featured-model">`; push a deploy and the setting survives
-  because it lives in the DO, not in code. Everywhere the Worker isn't
-  running, this quietly falls back to the registry default.
-
-A DO-per-visitor design was deliberately avoided: there is no account or
-session state to store, and a single global object serializing all traffic
-would add cost/latency for zero benefit. The registry file in git is the
-durable source of truth for everything else.
-
-## Security posture
-
-See `SECURITY.md`. Headlines: no third-party requests, hash-based CSP,
-dev-only preview excluded, no symlinks published (build fails rather than
-follow one), zero npm dependencies in the production path, secrets only via
-Worker secret env (never committed; `.dev.vars` is gitignored).
-
-## Layout
+## Project layout
 
 ```
-index.html  assets/shell.*     production shell (picker + stage)
-models.json                    model registry — the one file to edit per new model
-tools/build.mjs                deterministic dist/ assembler (Node stdlib only)
-tools/verify.mjs               production checks (exit 1 on any failure)
-worker/src/index.js            Cloudflare Worker + ModelConfig Durable Object
-worker/csp.js                  GENERATED policies (by build.mjs)
-wrangler.toml                  Cloudflare deployment config
-muse-ember-1.1/                Aurelia build (source, untouched)
-deepseek-v4.1-flash-1214/      EQUUS build (source, untouched; preview.html is dev-only)
-dist/                          build output (gitignored)
+index.html · assets/        the model picker page
+models.json                 list of models (edit this to add one)
+muse-ember-1.1/             Aurelia model
+deepseek-v4.1-flash-1214/   EQUUS model
+tools/                      build and check scripts
+worker/                     optional Cloudflare setup
 ```
+
+## License
+
+Three.js is MIT-licensed (see `deepseek-v4.1-flash-1214/vendor/LICENSE`). The Aurelia fonts are under the SIL Open Font License (see `muse-ember-1.1/vendor/fonts/LICENSE-FONTS.txt`). Each model folder's README covers its own credits.
