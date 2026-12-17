@@ -11,7 +11,7 @@ Pick a model from the top bar and explore it full-screen.</p>
 
 ---
 
-[Quick start](#quick-start) · [Models](#models) · [Add a new model](#add-a-new-model) · [Deployment](#deployment) · [Project layout](#project-layout) · [License](#license)
+[Quick start](#quick-start) · [Models](#models) · [Add a new model](#add-a-new-model) · [Deployment](#deployment) · [Project layout](#project-layout)
 
 ---
 
@@ -75,6 +75,9 @@ tools/                      build and check scripts
 worker/                     optional Cloudflare setup
 ```
 
-## License
-
-Three.js is MIT-licensed (see `deepseek-v4.1-flash-1214/vendor/LICENSE`). The Aurelia fonts are under the SIL Open Font License (see `muse-ember-1.1/vendor/fonts/LICENSE-FONTS.txt`). Each model folder's README covers its own credits.
+Third-party licence files kept in the repo: Three.js is MIT-licensed (see
+[`deepseek-v4.1-flash-1214/vendor/LICENSE`](deepseek-v4.1-flash-1214/vendor/LICENSE)),
+and the Aurelia fonts are under the SIL Open Font License (see
+[`muse-ember-1.1/vendor/fonts/LICENSE-FONTS.txt`](muse-ember-1.1/vendor/fonts/LICENSE-FONTS.txt)).
+Each model folder's README covers its own credits. There is no top-level
+LICENSE file in this repository.
