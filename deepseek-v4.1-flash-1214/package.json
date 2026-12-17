@@ -1,0 +1,10 @@
+{
+  "name": "equus",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "python3 -m http.server 8080",
+    "build:asset": "node tools/build-horse.mjs 0.011 assets/horse.bin"
+  },
+  "description": "EQUUS — a procedural, interactive 3D horse built with Three.js."
+}

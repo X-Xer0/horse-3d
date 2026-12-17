@@ -1,0 +1,17 @@
+# Cloudflare Worker (free tier) — durable edge layer for this static site.
+# Deploy:  npm run deploy:cf
+# Optional featured-model admin:  wrangler secret put ADMIN_TOKEN
+name = "horse-3d"
+main = "worker/src/index.js"
+compatibility_date = "2025-09-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+
+[durable_objects]
+bindings = [{ name = "MODEL_CONFIG", class_name = "ModelConfig" }]
+
+[[migrations]]
+tag = "v1"
+new_classes = ["ModelConfig"]

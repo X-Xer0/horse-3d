@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "defaultModel": "aurelia",
+  "models": [
+    {
+      "id": "aurelia",
+      "name": "Aurelia",
+      "builder": "Muse Ember 1.1",
+      "description": "Procedural meadow horse — five gaits, five coats, four environments, clickable anatomy.",
+      "path": "muse-ember-1.1",
+      "entry": "index.html",
+      "exclude": ["README.md"]
+    },
+    {
+      "id": "equus",
+      "name": "EQUUS",
+      "builder": "DeepSeek V4.1 Flash",
+      "description": "SDF-sculpted studio horse — skinned mesh, IK gaits, painted coats and markings.",
+      "path": "deepseek-v4.1-flash-1214",
+      "entry": "index.html",
+      "exclude": ["README.md", "package.json", "preview.html", "tools/**"]
+    }
+  ]
+}

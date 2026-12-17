@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Horse preview</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%230d0e11'/%3E%3Ccircle cx='32' cy='32' r='21' fill='none' stroke='%23e2bd8b' stroke-width='2.5'/%3E%3Cpath d='M25 21h15M25 32h12M25 43h15M25 21v22' stroke='%23f4efe6' stroke-width='3.2' stroke-linecap='round' fill='none'/%3E%3C/svg%3E" />
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #14161a; }
+    canvas { display: block; }
+    #label { position: fixed; left: 20px; top: 16px; color: #ddd; font: 13px ui-monospace, monospace; z-index: 2; white-space: pre; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+  </script>
+</head>
+<body>
+  <div id="label"></div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    const params = new URLSearchParams(location.search);
+    const view = params.get('view') || 'side';
+    const src = params.get('src') || './assets/horse.bin';
+
+    async function loadHorse(url) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('fetch failed ' + res.status);
+      const buf = await res.arrayBuffer();
+      const dv = new DataView(buf);
+      if (String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3)) !== 'EQH1') throw new Error('bad magic');
+      const version = dv.getUint32(4, true);
+      const vc = dv.getUint32(8, true), ic = dv.getUint32(12, true);
+      let off = 48;
+      const positions = new Float32Array(buf, off, vc * 3); off += vc * 12;
+      const normalsRaw = new Int16Array(buf, off, vc * 3); off += vc * 6;
+      const normals = new Float32Array(vc * 3);
+      for (let i = 0; i < normals.length; i++) normals[i] = normalsRaw[i] / 32767;
+      let ao = null;
+      if (version >= 2) { ao = new Uint8Array(buf, off, vc); off += vc; }
+      off = (off + 3) & ~3;
+      const indices = new Uint32Array(buf, off, ic);
+      return { positions, normals, ao, indices };
+    }
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x14161a);
+    scene.fog = new THREE.Fog(0x14161a, 9, 22);
+    const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.05, 100);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 1.05, 0);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    const key = new THREE.DirectionalLight(0xfff1dd, 3.2);
+    key.position.set(3, 5.5, 4);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.camera.left = -3; key.shadow.camera.right = 3;
+    key.shadow.camera.top = 3; key.shadow.camera.bottom = -3;
+    key.shadow.camera.near = 0.5; key.shadow.camera.far = 15;
+    key.shadow.bias = -0.0004;
+    key.shadow.normalBias = 0.02;
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0x9bb7ff, 1.0);
+    fill.position.set(-4, 2.5, -2);
+    scene.add(fill);
+    const rim = new THREE.DirectionalLight(0xffc98a, 2.2);
+    rim.position.set(-2, 3, -5);
+    scene.add(rim);
+    scene.add(new THREE.HemisphereLight(0x8899bb, 0x1a1512, 0.5));
+
+    const ground = new THREE.Mesh(
+      new THREE.CircleGeometry(14, 96),
+      new THREE.MeshStandardMaterial({ color: 0x25282c, roughness: 0.95, metalness: 0 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const data = await loadHorse(src);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
+    if (data.ao) {
+      const col = new Float32Array(data.ao.length * 3);
+      for (let i = 0; i < data.ao.length; i++) {
+        const k = 0.28 + 0.72 * Math.pow(data.ao[i] / 255, 1.6);
+        col[i * 3] = 0.56 * k; col[i * 3 + 1] = 0.40 * k; col[i * 3 + 2] = 0.29 * k;
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    }
+    geo.setIndex(new THREE.BufferAttribute(data.indices, 1));
+    const mode = params.get('mat') || 'clay';
+    const mat = mode === 'normal'
+      ? new THREE.MeshNormalMaterial({ side: THREE.FrontSide, wireframe: params.get('wire') === '1' })
+      : new THREE.MeshStandardMaterial({ color: data.ao ? 0xffffff : 0x9a7a63, vertexColors: !!data.ao && mode !== 'plain', roughness: 0.62, metalness: 0, side: THREE.FrontSide, wireframe: params.get('wire') === '1' });
+    const horse = new THREE.Mesh(geo, mat);
+    horse.castShadow = true; horse.receiveShadow = true;
+    scene.add(horse);
+    // ground helper axes
+    scene.add(new THREE.GridHelper(8, 32, 0x33383e, 0x24282d));
+
+    const views = {
+      side:   { p: [5.0, 1.8, 0.1], t: [0, 1.05, 0.1], fov: 30 },
+      three:  { p: [3.6, 2.2, 4.6], t: [0, 1.0, 0.1], fov: 34 },
+      front:  { p: [1.6, 2.0, 5.4], t: [0, 1.1, 0.3], fov: 34 },
+      back:   { p: [-3.2, 2.0, -4.6], t: [0, 1.1, -0.2], fov: 34 },
+      head:   { p: [1.2, 1.9, 2.6], t: [0, 1.68, 1.15], fov: 26 },
+      legs:   { p: [2.2, 0.8, 2.3], t: [0, 0.5, 0.1], fov: 30 },
+      top:    { p: [0.01, 6.0, 0.01], t: [0, 1.0, 0.1], fov: 34 },
+      poll:   { p: [0.75, 2.12, 0.50], t: [0, 1.83, 0.88], fov: 24 },
+    };
+    const v = views[view] || views.side;
+    camera.fov = v.fov;
+    camera.position.set(...v.p);
+    camera.updateProjectionMatrix();
+    controls.target.set(...v.t);
+    controls.update();
+    document.getElementById('label').textContent = `view: ${view}\nverts: ${data.positions.length / 3}  tris: ${data.indices.length / 3}`;
+
+    function tick() {
+      controls.update();
+      renderer.render(scene, camera);
+      requestAnimationFrame(tick);
+    }
+    tick();
+    window.__ready = true;
+  </script>
+</body>
+</html>

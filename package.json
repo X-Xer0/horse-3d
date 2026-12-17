@@ -1,0 +1,13 @@
+{
+  "name": "horse-3d",
+  "private": true,
+  "type": "module",
+  "description": "Production site: model-picker shell over the Aurelia and EQUUS 3D horse builds.",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "verify": "node tools/verify.mjs",
+    "serve": "node tools/build.mjs && python3 -m http.server 8000 --directory dist",
+    "deploy:cf": "node tools/build.mjs && node tools/verify.mjs && npx -y wrangler@4.175.0 deploy"
+  }
+}

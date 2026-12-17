@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0c0f" />
+  <meta name="description" content="EQUUS — an interactive, procedurally sculpted and animated 3D horse in the browser. Choose a coat, camera angle and gait." />
+  <title>EQUUS — Interactive 3D Horse Atelier</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%230d0e11'/%3E%3Ccircle cx='32' cy='32' r='21' fill='none' stroke='%23e2bd8b' stroke-width='2.5'/%3E%3Cpath d='M25 21h15M25 32h12M25 43h15M25 21v22' stroke='%23f4efe6' stroke-width='3.2' stroke-linecap='round' fill='none'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js",
+        "three/addons/": "./vendor/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="app" class="app">
+    <canvas id="stage" aria-label="Interactive 3D horse. Drag to orbit and scroll to zoom."></canvas>
+    <div class="atmosphere" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="brand" aria-label="EQUUS Atelier of motion">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="24" cy="24" r="21.5" stroke-opacity=".38" stroke-width="1.4" />
+            <path d="M18.5 15.5h11.5M18.5 24h9M18.5 32.5h11.5M18.5 15.5v17" stroke-width="2.2" />
+          </svg>
+        </span>
+        <div class="brand-text">
+          <h1>EQUUS</h1>
+          <p>Atelier of motion</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="btn-orbit" class="btn btn-ghost" type="button" aria-pressed="false" aria-label="Toggle auto orbit" title="Toggle automatic orbit (O)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 12a8 8 0 1 1-2.35-5.65" />
+            <path d="M20 4.5v4h-4" />
+          </svg>
+          <span>Auto orbit</span>
+        </button>
+        <button id="btn-capture" class="btn btn-primary" type="button" title="Save a PNG of the current view (C)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 8.2h3l1.4-2.2h7.2L17 8.2h3a1 1 0 0 1 1 1v8.6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.2a1 1 0 0 1 1-1Z" />
+            <circle cx="12" cy="13.4" r="3.4" />
+          </svg>
+          <span>Capture PNG</span>
+        </button>
+      </div>
+    </header>
+
+    <aside class="panel side-panel" aria-label="Horse controls">
+      <section class="section coat-section">
+        <div class="section-head">
+          <span class="eyebrow">Coat</span>
+          <span class="count" id="coat-index">01 / 05</span>
+        </div>
+        <div class="swatches" id="swatches" role="radiogroup" aria-label="Coat colour"></div>
+        <div class="coat-info" aria-live="polite">
+          <h2 id="coat-name">Bay</h2>
+          <p class="coat-tagline" id="coat-tagline">Mahogany coat, black points</p>
+          <p class="coat-blurb" id="coat-blurb">A classic warmblood bay — deep mahogany body, jet-black lower legs and a dark, glossy mane.</p>
+        </div>
+      </section>
+      <div class="divider" role="presentation"></div>
+      <section class="section view-section">
+        <div class="section-head">
+          <span class="eyebrow">Camera</span>
+          <button class="link-btn" id="btn-reset" type="button" title="Return to the hero view (R)">Reset view</button>
+        </div>
+        <div class="views" id="views" role="group" aria-label="Camera presets"></div>
+      </section>
+    </aside>
+
+    <footer class="dock" id="dock" aria-label="Gait controls">
+      <button id="btn-play" class="play-btn" type="button" aria-label="Pause motion" aria-pressed="false" title="Play / pause (Space)">
+        <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" /><rect x="13.5" y="5" width="4" height="14" rx="1.2" /></svg>
+        <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2Z" /></svg>
+      </button>
+      <div class="gait-group" id="gaits" role="radiogroup" aria-label="Gait"></div>
+      <div class="tempo">
+        <label for="tempo">Tempo</label>
+        <input id="tempo" type="range" min="0.5" max="1.5" step="0.05" value="1" aria-label="Motion tempo" />
+        <output id="tempo-out" for="tempo">1.00×</output>
+      </div>
+    </footer>
+
+    <div class="hint" aria-hidden="true">
+      <kbd>Drag</kbd> orbit <span>·</span> <kbd>Scroll</kbd> zoom <span>·</span> <kbd>1</kbd>–<kbd>4</kbd> gaits <span>·</span> <kbd>C</kbd> capture
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <div class="loader" id="loader" role="status" aria-live="polite">
+      <div class="loader-inner">
+        <div class="loader-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="24" cy="24" r="21.5" stroke-opacity=".32" stroke-width="1.3" />
+            <path d="M18.5 15.5h11.5M18.5 24h9M18.5 32.5h11.5M18.5 15.5v17" stroke-width="2.2" />
+          </svg>
+        </div>
+        <p class="loader-title">EQUUS</p>
+        <p class="loader-sub" id="loader-sub">Preparing the atelier</p>
+        <div class="loader-bar"><span id="loader-fill"></span></div>
+        <p class="loader-pct" id="loader-pct">0%</p>
+      </div>
+      <div class="loader-error" id="loader-error">
+        <div class="loader-mark is-error" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="24" cy="24" r="21" stroke-opacity=".4" stroke-width="1.5" />
+            <path d="M24 14v12M24 32.5v.5" stroke-width="2.6" />
+          </svg>
+        </div>
+        <h2>The atelier could not open</h2>
+        <p id="loader-error-text">Something interrupted the loading of the horse. Please try again.</p>
+        <button id="btn-retry" class="btn btn-primary" type="button">Try again</button>
+      </div>
+    </div>
+  </main>
+
+  <noscript>
+    <div class="noscript">EQUUS needs JavaScript (and WebGL) to render the interactive 3D horse.</div>
+  </noscript>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
